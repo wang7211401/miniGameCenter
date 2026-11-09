@@ -31,6 +31,8 @@ import {
   getLandingScore,
 } from './jumpLogic';
 
+import { useClientReady } from '../../hooks/use-game-size';
+
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } =
   Dimensions.get('window');
 
@@ -48,6 +50,7 @@ const createPlayer = () => ({
 });
 
 export default function JumpGame() {
+  const clientReady = useClientReady();
   const [gameState, setGameState] = useState('ready');
   const [score, setScore] = useState(0);
   const [bestScore, setBestScore] = useState(0);
@@ -57,7 +60,7 @@ export default function JumpGame() {
   const gameStateRef = useRef(gameState);
 
   const [platforms, setPlatforms] = useState(
-    () => createInitialPlatforms(14)
+    () => createInitialPlatforms(14, GROUND_Y)
   );
   const platformsRef = useRef(platforms);
 
@@ -68,6 +71,8 @@ export default function JumpGame() {
   const chargingRef = useRef(false);
 
   const animationRef = useRef(null);
+
+  const timersRef = useRef([]);
 
   const lastTimeRef = useRef(null);
 
@@ -83,7 +88,7 @@ export default function JumpGame() {
   ).current;
 
   const resetGame = useCallback(() => {
-    const newPlatforms = createInitialPlatforms(14);
+    const newPlatforms = createInitialPlatforms(14, GROUND_Y);
 
     setPlatforms(newPlatforms);
     platformsRef.current = newPlatforms;
@@ -118,10 +123,11 @@ export default function JumpGame() {
 
     if (gameState === 'gameover') {
       resetGame();
-      setTimeout(() => {
+      const timer = setTimeout(() => {
         gameStateRef.current = 'playing';
         setGameState('playing');
       }, 50);
+      timersRef.current.push(timer);
       return;
     }
 
@@ -340,6 +346,12 @@ export default function JumpGame() {
     };
   }, [gameState, platforms, playerAnim]);
 
+  // 卸载时清理未执行的定时器，避免卸载后 setState
+  useEffect(() => () => {
+    timersRef.current.forEach((timer) => clearTimeout(timer));
+    timersRef.current = [];
+  }, []);
+
   // 落地
   const handleLanding = (platform) => {
     const result = getLandingScore(
@@ -361,9 +373,10 @@ export default function JumpGame() {
 
       setPerfectText('PERFECT!');
 
-      setTimeout(() => {
+      const timer = setTimeout(() => {
         setPerfectText('');
       }, 500);
+      timersRef.current.push(timer);
     } else {
       setPerfectText('');
     }
@@ -373,14 +386,16 @@ export default function JumpGame() {
 
       setPerfectText('+5 BONUS');
 
-      setTimeout(() => {
+      const timer = setTimeout(() => {
         setPerfectText('');
       }, 500);
+      timersRef.current.push(timer);
     }
 
     if (platform.type === 'spring') {
-      playerRef.current.vy =
-        -18;
+      playerRef.current.vy = -18;
+      // 恢复跳跃状态，否则重力循环不会继续，弹簧不会产生弹跳
+      playerRef.current.jumping = true;
     }
 
     setCombo(newCombo);
@@ -470,6 +485,12 @@ export default function JumpGame() {
       },
     })
   ).current;
+
+  // SSR / 静态导出时窗口高度为 0，顶层尺寸常量（GROUND_Y 等）不可用于布局；
+  // 客户端就绪后再渲染游戏本体。
+  if (!clientReady) {
+    return null;
+  }
 
   return (
     <View

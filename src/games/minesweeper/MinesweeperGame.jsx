@@ -3,13 +3,13 @@ import { useNavigation } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
-  Dimensions,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { COLORS, SPACING } from '../../constants/theme';
+import { useGameSize } from '../../hooks/use-game-size';
 import useUserStore from '../../store/userSlice';
 import { getLevelConfig } from './levels';
 import {
@@ -21,8 +21,6 @@ import {
   toggleFlag,
 } from './minesweeperLogic';
 
-const { width } = Dimensions.get('window');
-
 const NUM_COLORS = [
   null, '#1976D2', '#388E3C', '#D32F2F', '#7B1FA2',
   '#FF8F00', '#0097A7', '#424242', '#880E4F',
@@ -30,6 +28,7 @@ const NUM_COLORS = [
 
 // 状态机：playing / paused / won / lost
 const MinesweeperGame = ({ levelId, onComplete }) => {
+  const { width } = useGameSize();
   const level = getLevelConfig(levelId || 1);
   const navigation = useNavigation();
 
@@ -109,10 +108,18 @@ const MinesweeperGame = ({ levelId, onComplete }) => {
   const ensureBoard = useCallback((r, c) => {
     if (boardRef.current) return boardRef.current;
     let generated;
-    try {
-      generated = generateBoard(level, Math.random, { r, c });
-    } catch {
-      generated = generateBoard(level, Math.random); // 兜底：随机起点
+    // 始终以玩家首点作为安全起点重试；生成失败也绝不退回随机起点，
+    // 否则首点可能踩雷，违反“首点及其周围无雷”的规则。
+    for (let attempt = 0; attempt < 3 && !generated; attempt++) {
+      try {
+        generated = generateBoard(level, Math.random, { r, c });
+      } catch {
+        // 本次生成失败，继续重试
+      }
+    }
+    if (!generated) {
+      Alert.alert('生成失败', '雷区生成失败，请重试');
+      return null;
     }
     boardRef.current = generated.board;
     return generated.board;
@@ -139,6 +146,7 @@ const MinesweeperGame = ({ levelId, onComplete }) => {
     if (!board) {
       // 首点：生成雷区后翻开
       const b = ensureBoard(r, c);
+      if (!b) return;
       const res = revealCell(gameRef.current, level, b, r, c);
       setGame(res.state);
       return;

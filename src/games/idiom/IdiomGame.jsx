@@ -2,19 +2,18 @@
 import { useEffect, useState } from 'react';
 import {
   Alert,
-  Dimensions,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { COLORS, SPACING } from '../../constants/theme';
+import { useGameSize } from '../../hooks/use-game-size';
 import { checkAnswer, shuffleString } from './idiomLogic';
 import { levels } from './levels';
 
-const { width } = Dimensions.get('window');
-
 const IdiomGame = ({ levelId, onComplete }) => {
+  const { width } = useGameSize();
   const [shuffled, setShuffled] = useState([]);
   const [selected, setSelected] = useState([]);
   const [correctIdiom, setCorrectIdiom] = useState('');

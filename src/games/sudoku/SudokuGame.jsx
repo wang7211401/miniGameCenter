@@ -3,47 +3,44 @@ import { useEffect, useState } from 'react';
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { COLORS, SPACING } from '../../constants/theme';
 import { levels } from './levels';
-import { checkSolution, generatePuzzle } from './sudokuLogic';
+import { findConflicts, generatePuzzle, isBoardSolved } from './sudokuLogic';
 
 const SudokuGame = ({ levelId, onComplete }) => {
   const [initialPuzzle, setInitialPuzzle] = useState([]);
   const [playerBoard, setPlayerBoard] = useState([]);
-  const [solution, setSolution] = useState([]);
   const [selectedCell, setSelectedCell] = useState(null);
   const [startTime, setStartTime] = useState(null);
-  const [errors, setErrors] = useState(0);
 
   // 加载关卡
   useEffect(() => {
     const level = levels.find(l => l.id === levelId);
     if (!level) return;
-    const { puzzle, solution } = generatePuzzle(level.difficulty);
+    const { puzzle } = generatePuzzle(level.difficulty);
     setInitialPuzzle(puzzle.map(row => [...row]));
     setPlayerBoard(puzzle.map(row => [...row]));
-    setSolution(solution);
     setStartTime(Date.now());
-    setErrors(0);
   }, [levelId]);
 
   const handleCellPress = (row, col) => {
-    if (initialPuzzle[row][col] !== 0) return; // 预填数字不可修改
+    // 非法关卡 id 时 initialPuzzle 为空，避免下标取 undefined 崩溃
+    if (!initialPuzzle[row] || initialPuzzle[row][col] !== 0) return; // 预填数字不可修改
     setSelectedCell({ row, col });
   };
 
   const handleNumberInput = (num) => {
     if (!selectedCell) return;
     const { row, col } = selectedCell;
-    if (initialPuzzle[row][col] !== 0) return;
+    if (!initialPuzzle[row] || initialPuzzle[row][col] !== 0) return;
     const newBoard = playerBoard.map(r => [...r]);
     if (num === 0) {
       newBoard[row][col] = 0;
     } else {
-      // 可在此实时校验（可选）
+      // 合法解可能有多种，这里不阻止填写，冲突格会以红字提示
       newBoard[row][col] = num;
     }
     setPlayerBoard(newBoard);
-    // 判断是否完成
-    if (checkSolution(newBoard, solution)) {
+    // 判断是否完成：填满且符合数独规则即可，不必与生成器的唯一答案一致
+    if (isBoardSolved(newBoard)) {
       const timeTaken = (Date.now() - startTime) / 1000; // 秒
       let stars = 3;
       if (timeTaken > 120) stars = 2;
@@ -53,10 +50,13 @@ const SudokuGame = ({ levelId, onComplete }) => {
     }
   };
 
+  const conflicts = findConflicts(playerBoard);
+
   const renderCell = (row, col) => {
     const value = playerBoard[row]?.[col];
     const isInitial = initialPuzzle[row]?.[col] !== 0 && initialPuzzle[row]?.[col] !== undefined;
     const isSelected = selectedCell?.row === row && selectedCell?.col === col;
+    const isConflict = conflicts.has(`${row},${col}`);
     return (
       <TouchableOpacity
         key={`${row}-${col}`}
@@ -68,7 +68,7 @@ const SudokuGame = ({ levelId, onComplete }) => {
         ]}
         onPress={() => handleCellPress(row, col)}
       >
-        <Text style={[styles.cellText, isInitial && styles.initialText]}>
+        <Text style={[styles.cellText, isInitial && styles.initialText, isConflict && styles.conflictText]}>
           {value !== 0 ? value : ''}
         </Text>
       </TouchableOpacity>
@@ -114,6 +114,7 @@ const styles = StyleSheet.create({
   selected: { backgroundColor: '#BBDEFB' },
   cellText: { fontSize: 18 },
   initialText: { color: '#000', fontWeight: 'bold' },
+  conflictText: { color: '#E53935' },
   numberPad: {
     flexDirection: 'row',
     flexWrap: 'wrap',

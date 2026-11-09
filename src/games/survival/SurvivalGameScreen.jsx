@@ -13,6 +13,7 @@ import VirtualJoystick from './components/VirtualJoystick';
 import WeaponBar from './components/WeaponBar';
 
 import useUserStore from '../../store/userSlice';
+import { useClientReady } from '../../hooks/use-game-size';
 import { getRandomUpgrades, UPGRADE_TYPES } from './data/upgrades';
 import { createWeapon, upgradeWeapon } from './data/weapons';
 import {
@@ -33,6 +34,8 @@ import {
   updateEnemies,
 } from './systems/enemySystem';
 import {
+  castLightning,
+  explodeBomb,
   fireProjectileWeapon,
   updateProjectile,
   updateWeaponCooldown,
@@ -119,6 +122,7 @@ function GameObject({
  * ============================================================
  */
 export default function SurvivalGameScreen() {
+  const clientReady = useClientReady();
   /**
    * ==========================================================
    * 游戏状态
@@ -434,6 +438,31 @@ export default function SurvivalGameScreen() {
 
       currentPlayer.weapons.forEach((weapon) => {
         const cooledWeapon = updateWeaponCooldown(weapon, delta);
+
+        // 雷电不是弹道武器：它会生成速度为 0 的子弹卡在玩家身上。
+        // 这里直接调用系统的即时伤害接口。
+        if (weapon.id === 'lightning') {
+          const lightning = castLightning({
+            player: nextPlayer,
+            enemies: nextEnemies,
+            weapon: cooledWeapon,
+          });
+
+          nextWeapons.push(lightning.weapon);
+
+          lightning.results.forEach((hit) => {
+            nextEnemies = nextEnemies.map((enemy) => (
+              enemy.id === hit.enemyId ? hit.enemy : enemy
+            ));
+
+            if (hit.killed) {
+              nextGems = [...nextGems, processEnemyDeath(hit.enemy).gem];
+            }
+          });
+
+          return;
+        }
+
         const result = fireProjectileWeapon({
           player: nextPlayer,
           enemies: nextEnemies,
@@ -453,6 +482,27 @@ export default function SurvivalGameScreen() {
 
         if (!hitEnemy) {
           remainingBullets.push(bullet);
+          return;
+        }
+
+        // 炸弹的 area 用于命中后按爆炸半径结算，而不是只打中一个敌人。
+        if (bullet.area > 0) {
+          const explosion = explodeBomb({
+            projectile: bullet,
+            enemies: nextEnemies,
+            player: nextPlayer,
+          });
+
+          explosion.forEach((hit) => {
+            nextEnemies = nextEnemies.map((enemy) => (
+              enemy.id === hit.enemyId ? hit.enemy : enemy
+            ));
+
+            if (hit.killed) {
+              nextGems = [...nextGems, processEnemyDeath(hit.enemy).gem];
+            }
+          });
+
           return;
         }
 
@@ -506,7 +556,7 @@ export default function SurvivalGameScreen() {
         }
 
         if (gainedLevel) {
-          setSkills(getRandomUpgrades(3));
+          setSkills(getRandomUpgrades(3, nextPlayer));
           setLevelUp(true);
         }
       }
@@ -610,6 +660,10 @@ export default function SurvivalGameScreen() {
    * 开始菜单
    * ==========================================================
    */
+  if (!clientReady) {
+    return null;
+  }
+
   if (!running && gameTime === 0) {
     return (
       <View style={styles.container}>

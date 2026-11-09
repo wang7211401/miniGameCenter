@@ -3,7 +3,6 @@ import { useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
-  Dimensions,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { COLORS, SPACING } from '../../constants/theme';
+import { useGameSize } from '../../hooks/use-game-size';
 import useUserStore from '../../store/userSlice';
 import {
   computeStars,
@@ -26,8 +26,6 @@ import {
 } from './crosswordLogic';
 import { getLevelConfig } from './levels';
 
-const { width } = Dimensions.get('window');
-
 const HINT_LABEL = {
   direct: '提示',
   synonym: '近义词',
@@ -40,6 +38,7 @@ const HINT_LABEL = {
 };
 
 const CrosswordGame = ({ levelId, onComplete }) => {
+  const { width } = useGameSize();
   const level = getLevelConfig(levelId || 1);
   const navigation = useNavigation();
 
@@ -207,7 +206,7 @@ const CrosswordGame = ({ levelId, onComplete }) => {
           ❌ {pstate.errors}{board.errorLimit > 0 ? `/${board.errorLimit}` : ''}
         </Text>
         <Text style={styles.hudItem}>💡 {hintsLeft}</Text>
-        <TouchableOpacity style={styles.hudBtn} onPress={() => setStatus(s => s === 'playing' ? 'paused' : 'playing')}>
+        <TouchableOpacity style={styles.hudBtn} onPress={() => setStatus(s => s === 'playing' ? 'paused' : s === 'paused' ? 'playing' : s)}>
           <Text style={styles.hudBtnText}>{status === 'paused' ? '▶' : '⏸'}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.hudBtn} onPress={resetRound}>

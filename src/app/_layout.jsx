@@ -53,6 +53,30 @@ export default function RootLayout() {
           />
 
           <Stack.Screen
+            name="game/2048"
+            options={{
+              title: '2048',
+            }}
+          />
+          <Stack.Screen
+            name="game/tetris"
+            options={{
+              title: '俄罗斯方块',
+            }}
+          />
+          <Stack.Screen
+            name="game/jump"
+            options={{
+              title: '跳一跳',
+            }}
+          />
+          <Stack.Screen
+            name="game/virus"
+            options={{
+              title: '消灭病毒',
+            }}
+          />
+          <Stack.Screen
             name="game/survival"
             options={{
               headerShown: false,

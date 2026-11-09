@@ -8,19 +8,24 @@ export const DIRS = {
   right: [0, 1],
 };
 
-// 判断某位置是否是墙 (1)
+// 坐标是否在地图内（关卡数据可能不是严格矩形，按行判断）
+function inBounds(map, row, col) {
+  return row >= 0 && row < map.length && col >= 0 && col < map[row].length;
+}
+
+// 判断某位置是否是墙 (1)；地图外一律视为墙，避免推箱子/玩家越界时访问 undefined 崩溃
 function isWall(map, row, col) {
-  return map[row]?.[col] === 1;
+  return !inBounds(map, row, col) || map[row][col] === 1;
 }
 
 // 判断是否是箱子 (3 或 5)
 function isBox(map, row, col) {
-  return map[row]?.[col] === 3 || map[row]?.[col] === 5;
+  return inBounds(map, row, col) && (map[row][col] === 3 || map[row][col] === 5);
 }
 
 // 判断是否为目标 (2 或 5 或 6)
 function isTarget(map, row, col) {
-  return map[row]?.[col] === 2 || map[row]?.[col] === 5 || map[row]?.[col] === 6;
+  return inBounds(map, row, col) && (map[row][col] === 2 || map[row][col] === 5 || map[row][col] === 6);
 }
 
 // 移动玩家
@@ -29,7 +34,7 @@ export function movePlayer(map, row, col, dir) {
   const newRow = row + dr;
   const newCol = col + dc;
   // 检查目标位置
-  if (isWall(map, newRow, newCol)) return null; // 撞墙
+  if (isWall(map, newRow, newCol)) return null; // 撞墙或越界
 
   if (isBox(map, newRow, newCol)) {
     // 检查箱子后面
@@ -57,9 +62,9 @@ export function movePlayer(map, row, col, dir) {
 
 // 检查胜利
 export function checkWin(map) {
-  for (let r = 0; r < map.length; r++) {
-    for (let c = 0; c < map[0].length; c++) {
-      if (map[r][c] === 3) return false; // 有箱子不在目标上
+  for (const row of map) {
+    for (const val of row) {
+      if (val === 3) return false; // 有箱子不在目标上
     }
   }
   return true;
@@ -68,7 +73,7 @@ export function checkWin(map) {
 // 查找玩家位置
 export function findPlayer(map) {
   for (let r = 0; r < map.length; r++) {
-    for (let c = 0; c < map[0].length; c++) {
+    for (let c = 0; c < map[r].length; c++) {
       if (map[r][c] === 4 || map[r][c] === 6) return [r, c];
     }
   }

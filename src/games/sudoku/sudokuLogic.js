@@ -86,6 +86,69 @@ export function checkSolution(playerBoard, solution) {
   return true;
 }
 
+// 盘面是否已填满且符合数独规则。
+// 生成器不保证题目唯一解，因此不能要求"与生成答案完全一致"，
+// 否则玩家填出另一种合法解时永远无法通关。
+export function isBoardSolved(board) {
+  if (!Array.isArray(board) || board.length !== 9) return false;
+  for (let r = 0; r < 9; r++) {
+    if (!Array.isArray(board[r]) || board[r].length !== 9) return false;
+  }
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      const value = board[r][c];
+      if (value < 1 || value > 9) return false;
+      for (let i = 0; i < 9; i++) {
+        if (i !== c && board[r][i] === value) return false;
+        if (i !== r && board[i][c] === value) return false;
+      }
+      const boxRow = 3 * Math.floor(r / 3);
+      const boxCol = 3 * Math.floor(c / 3);
+      for (let i = 0; i < 3; i++) {
+        for (let j = 0; j < 3; j++) {
+          if ((boxRow + i !== r || boxCol + j !== c) && board[boxRow + i][boxCol + j] === value) {
+            return false;
+          }
+        }
+      }
+    }
+  }
+  return true;
+}
+
+// 返回当前盘面上所有冲突格子的集合（"row,col"），用于实时红字提示
+export function findConflicts(board) {
+  const conflicts = new Set();
+  if (!Array.isArray(board) || board.length !== 9) return conflicts;
+  const mark = (cells) => cells.forEach(([r, c]) => conflicts.add(`${r},${c}`));
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      const value = board[r][c];
+      if (value < 1 || value > 9) continue;
+      const rowDup = [];
+      const colDup = [];
+      const boxDup = [];
+      for (let i = 0; i < 9; i++) {
+        if (i !== c && board[r][i] === value) rowDup.push([r, i]);
+        if (i !== r && board[i][c] === value) colDup.push([i, c]);
+      }
+      const boxRow = 3 * Math.floor(r / 3);
+      const boxCol = 3 * Math.floor(c / 3);
+      for (let i = 0; i < 3; i++) {
+        for (let j = 0; j < 3; j++) {
+          const rr = boxRow + i;
+          const cc = boxCol + j;
+          if ((rr !== r || cc !== c) && board[rr][cc] === value) boxDup.push([rr, cc]);
+        }
+      }
+      if (rowDup.length) mark([[r, c], ...rowDup]);
+      if (colDup.length) mark([[r, c], ...colDup]);
+      if (boxDup.length) mark([[r, c], ...boxDup]);
+    }
+  }
+  return conflicts;
+}
+
 // 实时校验行/列/宫（可选）
 export function isValidPlacement(board, row, col, num) {
   // 检查该位置是否与已有数字冲突

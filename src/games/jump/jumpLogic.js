@@ -15,11 +15,11 @@ export const MIN_POWER = 6;
 export const MAX_POWER = 17;
 export const CHARGE_SPEED = 0.16;
 
-// 初始平台
-export const createStartPlatform = () => ({
+// 初始平台（y 由玩家站立高度决定，默认 520 兼容旧调用）
+export const createStartPlatform = (y = 520) => ({
   id: 'platform-0',
   x: 145,
-  y: 520,
+  y,
   width: PLATFORM_WIDTH,
   height: PLATFORM_HEIGHT,
   type: 'normal',
@@ -45,6 +45,28 @@ export function createPlatform(id, previous, difficulty = 0) {
   // 防止超出屏幕
   x = Math.max(15, Math.min(maxX, x));
 
+  // 保证与上一块有足够的水平偏移：偏移过小（尤其贴边被截断成 0）时，
+  // 跳跃的水平速度固定，落回该高度时必然横向漂移过头，平台无法到达。
+  const MIN_HORIZONTAL_OFFSET = 45;
+  if (Math.abs(x - previous.x) < MIN_HORIZONTAL_OFFSET) {
+    let offsetDir =
+      x === previous.x
+        ? direction
+        : Math.sign(x - previous.x);
+
+    if (
+      previous.x + MIN_HORIZONTAL_OFFSET * offsetDir < 15 ||
+      previous.x + MIN_HORIZONTAL_OFFSET * offsetDir > maxX
+    ) {
+      offsetDir = -offsetDir;
+    }
+
+    x = Math.max(
+      15,
+      Math.min(maxX, previous.x + MIN_HORIZONTAL_OFFSET * offsetDir)
+    );
+  }
+
   // 特殊平台概率
   let type = 'normal';
 
@@ -67,8 +89,8 @@ export function createPlatform(id, previous, difficulty = 0) {
 }
 
 // 创建一组平台
-export function createInitialPlatforms(count = 12) {
-  const platforms = [createStartPlatform()];
+export function createInitialPlatforms(count = 12, startY = 520) {
+  const platforms = [createStartPlatform(startY)];
 
   for (let i = 1; i < count; i++) {
     const previous = platforms[i - 1];

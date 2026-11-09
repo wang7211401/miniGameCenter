@@ -1,33 +1,46 @@
 // src/games/screw/ScrewGame.jsx
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
-  Dimensions,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { SPACING, COLORS as THEME_COLORS } from '../../constants/theme';
+import { useGameSize } from '../../hooks/use-game-size';
 import { levels } from './levels';
 import {
   COLOR_NAMES,
   generateBoard,
+  getSlotCapacity,
   isGameOver,
   isWin,
   MAX_SLOT,
   removeScrew,
 } from './screwLogic';
 
-const { width } = Dimensions.get('window');
-
 const ScrewGame = ({ levelId, onComplete }) => {
+  const { width } = useGameSize();
   const [board, setBoard] = useState([]);
   const [slotCounts, setSlotCounts] = useState({ 1: 0, 2: 0, 3: 0 });
+  const [capacities, setCapacities] = useState({ 1: MAX_SLOT, 2: MAX_SLOT, 3: MAX_SLOT });
   const [remaining, setRemaining] = useState(0);
   const [gameOver, setGameOver] = useState(false);
   const [elapsed, setElapsed] = useState(0);
-  const [timer, setTimer] = useState(null);
+  const timerRef = useRef(null);
+
+  const startTimer = () => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = setInterval(() => setElapsed(prev => prev + 1), 1000);
+  };
+
+  const stopTimer = () => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+  };
 
   // 加载关卡
   useEffect(() => {
@@ -36,13 +49,12 @@ const ScrewGame = ({ levelId, onComplete }) => {
     const newBoard = generateBoard(level.rows, level.cols, level.numScrews, level.colors);
     setBoard(newBoard);
     setSlotCounts({ 1: 0, 2: 0, 3: 0 });
+    setCapacities(getSlotCapacity(newBoard));
     setRemaining(countScrews(newBoard));
     setGameOver(false);
     setElapsed(0);
-    if (timer) clearInterval(timer);
-    const t = setInterval(() => setElapsed(prev => prev + 1), 1000);
-    setTimer(t);
-    return () => clearInterval(t);
+    startTimer();
+    return stopTimer;
   }, [levelId]);
 
   const countScrews = (board) => {
@@ -57,7 +69,7 @@ const ScrewGame = ({ levelId, onComplete }) => {
     if (color === 0) return;
 
     // 尝试拧下
-    const result = removeScrew(board, r, c, slotCounts);
+    const result = removeScrew(board, r, c, slotCounts, capacities);
     if (!result) {
       // 不可拧，可能是槽满或不在边缘
       Alert.alert('无法拧下', '该螺丝被挡住或对应颜色槽已满');
@@ -72,7 +84,7 @@ const ScrewGame = ({ levelId, onComplete }) => {
 
     // 检查胜利
     if (isWin(newBoard)) {
-      clearInterval(timer);
+      stopTimer();
       setGameOver(true);
       const stars = elapsed <= 30 ? 3 : elapsed <= 60 ? 2 : 1;
       Alert.alert('🎉 通关！', `用时 ${elapsed} 秒，获得 ${stars} 星`);
@@ -81,8 +93,8 @@ const ScrewGame = ({ levelId, onComplete }) => {
     }
 
     // 检查是否卡死
-    if (isGameOver(newBoard, newSlotCounts)) {
-      clearInterval(timer);
+    if (isGameOver(newBoard, newSlotCounts, capacities)) {
+      stopTimer();
       setGameOver(true);
       Alert.alert('😵 游戏结束', '没有可拧的螺丝了', [
         { text: '重试', onPress: () => loadLevel(levelId) },
@@ -96,12 +108,11 @@ const ScrewGame = ({ levelId, onComplete }) => {
     const newBoard = generateBoard(level.rows, level.cols, level.numScrews, level.colors);
     setBoard(newBoard);
     setSlotCounts({ 1: 0, 2: 0, 3: 0 });
+    setCapacities(getSlotCapacity(newBoard));
     setRemaining(countScrews(newBoard));
     setGameOver(false);
     setElapsed(0);
-    if (timer) clearInterval(timer);
-    const t = setInterval(() => setElapsed(prev => prev + 1), 1000);
-    setTimer(t);
+    startTimer();
   };
 
   const renderBoard = () => {
@@ -159,13 +170,13 @@ const ScrewGame = ({ levelId, onComplete }) => {
                 style={[
                   styles.slotFill,
                   {
-                    width: `${(slotCounts[color] / MAX_SLOT) * 100}%`,
+                    width: `${Math.min(100, (slotCounts[color] / (capacities[color] || MAX_SLOT)) * 100)}%`,
                     backgroundColor: getColor(color),
                   },
                 ]}
               />
             </View>
-            <Text style={styles.slotCount}>{slotCounts[color]}/{MAX_SLOT}</Text>
+            <Text style={styles.slotCount}>{slotCounts[color]}/{capacities[color] || MAX_SLOT}</Text>
           </View>
         ))}
       </View>

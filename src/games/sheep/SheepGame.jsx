@@ -1,12 +1,11 @@
 // src/games/sheep/SheepGame.jsx
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Dimensions, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { COLORS, SPACING } from '../../constants/theme';
+import { useGameSize } from '../../hooks/use-game-size';
 import { getLevelConfig } from './levels';
 import { countTotalCards, generateLevel, getAvailableCards } from './sheepLogic';
-
-const { width } = Dimensions.get('window');
 
 const EMOJIS = ['🍎', '🍊', '🍋', '🍇', '🍉', '🍓', '🍑', '🍒', '🥝', '🍍', '🥭', '🍌'];
 
@@ -31,6 +30,7 @@ function removeCompletedTriplets(cards) {
 }
 
 const SheepGame = ({ levelId, onComplete }) => {
+  const { width } = useGameSize();
   // ---------- 状态 ----------
   const [grids, setGrids] = useState([]);
   const [removedSet, setRemovedSet] = useState(new Set());
@@ -38,11 +38,13 @@ const SheepGame = ({ levelId, onComplete }) => {
   const [totalCards, setTotalCards] = useState(0);
   const [startTime, setStartTime] = useState(null);
   const [gameOver, setGameOver] = useState(false);
-  const [isAnimating, setIsAnimating] = useState(false);
   const [available, setAvailable] = useState([]); // 缓存可用卡片
 
   const winTimeoutRef = useRef(null);
   const completedRef = useRef(false);
+  // 点击锁：React 状态更新到下一次渲染/可用卡片重算之间会有一段空档，
+  // 用 ref 同步拦截，避免连点导致基于旧状态重复结算、丢失一次移除。
+  const busyRef = useRef(false);
 
   // ---------- 初始化关卡 ----------
   const resetLevel = useCallback(() => {
@@ -54,7 +56,7 @@ const SheepGame = ({ levelId, onComplete }) => {
     setTotalCards(countTotalCards(newGrids));
     setStartTime(Date.now());
     setGameOver(false);
-    setIsAnimating(false);
+    busyRef.current = false;
     completedRef.current = false;
     // 后续 useEffect 会重新计算 available
   }, [levelId]);
@@ -71,11 +73,13 @@ const SheepGame = ({ levelId, onComplete }) => {
     if (!grids.length) return;
     const av = getAvailableCards(grids, removedSet);
     setAvailable(av);
+    // 状态已提交，允许下一次点击
+    busyRef.current = false;
   }, [grids, removedSet]);
 
   // ---------- 核心点击处理 ----------
   const handleCardPress = useCallback((layer, row, col, key, type) => {
-    if (gameOver || isAnimating) return;
+    if (gameOver || busyRef.current) return;
 
     // 检查是否真正可用（利用缓存 available）
     const isValid = available.some(c => c.key === key);
@@ -86,7 +90,7 @@ const SheepGame = ({ levelId, onComplete }) => {
       return;
     }
 
-    setIsAnimating(true);
+    busyRef.current = true;
 
     // 更新棋盘（深拷贝）
     const newGrids = grids.map(layerGrid => layerGrid.map(row => [...row]));
@@ -104,7 +108,6 @@ const SheepGame = ({ levelId, onComplete }) => {
     setGrids(newGrids);
     setRemovedSet(newRemoved);
     setSlot(finalSlot);
-    setIsAnimating(false);
 
     // 胜利判定
     if (newRemoved.size === totalCards && finalSlot.length === 0) {
@@ -114,24 +117,27 @@ const SheepGame = ({ levelId, onComplete }) => {
 
     // 槽位放满 7 张且未消除，游戏死锁，判负重开
     if (finalSlot.length >= 7) {
-      Alert.alert('💔 槽位已满', '无法继续消除，游戏结束，请重试');
-      resetLevel();
+      Alert.alert('💔 槽位已满', '无法继续消除，游戏结束，请重试', [
+        { text: '重试', onPress: resetLevel },
+      ]);
       return;
     }
 
     // 失败判定（无可用卡片且未完成）
     const nextAvailable = getAvailableCards(newGrids, newRemoved);
     if (nextAvailable.length === 0 && newRemoved.size < totalCards) {
-      Alert.alert('💔 无可用卡片', '游戏结束，请重试');
-      resetLevel();
+      Alert.alert('💔 无可用卡片', '游戏结束，请重试', [
+        { text: '重试', onPress: resetLevel },
+      ]);
       return;
     }
     if (newRemoved.size === totalCards && finalSlot.length > 0) {
-      Alert.alert('💔 无法完全消除', '槽位还有卡片未配成三张，请重试');
-      resetLevel();
+      Alert.alert('💔 无法完全消除', '槽位还有卡片未配成三张，请重试', [
+        { text: '重试', onPress: resetLevel },
+      ]);
       return;
     }
-  }, [grids, removedSet, slot, totalCards, gameOver, isAnimating, available, resetLevel]);
+  }, [grids, removedSet, slot, totalCards, gameOver, available, resetLevel]);
 
   // ---------- 胜利处理 ----------
   const handleWin = useCallback(() => {

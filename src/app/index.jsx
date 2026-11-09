@@ -50,7 +50,8 @@ const games = [
 
 export default function HomeScreen() {
   const router = useRouter();
-  const getCompletedCount = useUserStore((state) => state.getCompletedCount);
+  // 直接订阅 progress，确保通关或持久化回填后卡片进度会重新渲染
+  const progress = useUserStore((state) => state.progress);
 
   const handlePress = (gameId) => {
     if (gameId === 'survival') {
@@ -91,7 +92,10 @@ export default function HomeScreen() {
         numColumns={2}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => {
-          const completed = getCompletedCount(item.id);
+          const stars = progress[item.id]?.stars;
+          const completed = stars
+            ? Object.values(stars).filter((star) => star > 0).length
+            : 0;
           const total = item.totalLevels || 0;
           return (
             <GameCard

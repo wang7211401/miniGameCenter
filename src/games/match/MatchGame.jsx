@@ -1,16 +1,16 @@
 // src/games/match/MatchGame.jsx
 import { useEffect, useState } from 'react';
-import { Alert, Dimensions, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { COLORS, SPACING } from '../../constants/theme';
+import { useGameSize } from '../../hooks/use-game-size';
 import { levels } from './levels';
 import { applyGravity, findMatches, generateBoard } from './matchLogic';
-
-const { width } = Dimensions.get('window');
 
 // 颜色映射
 const COLORS_MAP = ['#FF6B6B', '#4ECDC4', '#FFE66D', '#95E1D3', '#F38181', '#AA96DA', '#A8D8EA', '#FFB6C1'];
 
 const MatchGame = ({ levelId, onComplete }) => {
+  const { width } = useGameSize();
   const [board, setBoard] = useState([]);
   const [score, setScore] = useState(0);
   const [steps, setSteps] = useState(0);

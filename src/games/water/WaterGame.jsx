@@ -4,13 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Animated,
-  Dimensions,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { COLORS, SPACING } from '../../constants/theme';
+import { useGameSize } from '../../hooks/use-game-size';
 import useUserStore from '../../store/userSlice';
 import { getLevelConfig } from './levels';
 import {
@@ -23,9 +23,8 @@ import {
   tubeComplete,
 } from './waterLogic';
 
-const { width } = Dimensions.get('window');
-
 const WaterGame = ({ levelId, onComplete }) => {
+  const { width } = useGameSize();
   const level = getLevelConfig(levelId || 1);
   const navigation = useNavigation();
 
@@ -296,7 +295,7 @@ const WaterGame = ({ levelId, onComplete }) => {
           <Text style={styles.btnText}>💡 提示 {hintsLeft}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.btn} onPress={resetRound}>
-          <Text style={styles.btnText}>� 重开</Text>
+          <Text style={styles.btnText}>🔄 重开</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.btn} onPress={() => setStatus(s => s === 'playing' ? 'paused' : s === 'paused' ? 'playing' : s)}>
           <Text style={styles.btnText}>{status === 'paused' ? '▶ 继续' : '⏸ 暂停'}</Text>

@@ -162,9 +162,9 @@ export function generateBoard(rows, cols, numTypes) {
 
   let attempts = 0;
   const maxAttempts = 100;
+  const pairs = total / 2;
 
   while (attempts < maxAttempts) {
-    const pairs = total / 2;
     const patterns = [];
     for (let i = 0; i < pairs; i++) {
       const type = (i % numTypes) + 1;

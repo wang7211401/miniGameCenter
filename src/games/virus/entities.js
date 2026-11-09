@@ -10,6 +10,9 @@ export const createPlayer = () => ({
   speed: 0,
   fireLevel: 1,
   powerupTimer: 0,
+  // 本次火力增益实际提升的等级数：倒计时结束时按此数量回退，
+  // 避免重复拾取后只回退 1 级造成火力永久上涨。
+  powerupBoost: 0,
 });
 
 export const createBullet = (x, y, vx, vy, damage = 1) => ({

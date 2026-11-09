@@ -142,13 +142,29 @@ export const UPGRADE_DEFINITIONS = [
 
 /**
  * 随机选择升级
+ *
+ * 传入 player 时过滤掉已经满级的武器升级：否则升级面板会出现点了也没效果的选项，
+ * 白白浪费一次升级机会。
  */
 export function getRandomUpgrades(
-  count = 3
+  count = 3,
+  player = null
 ) {
-  const list = [
-    ...UPGRADE_DEFINITIONS,
-  ];
+  const list = UPGRADE_DEFINITIONS.filter((upgrade) => {
+    if (!player || upgrade.type !== UPGRADE_TYPES.WEAPON) {
+      return true;
+    }
+
+    const owned = player.weapons?.find(
+      (weapon) => weapon.id === upgrade.weaponId
+    );
+
+    if (!owned) {
+      return true;
+    }
+
+    return owned.level < owned.maxLevel;
+  });
 
   for (
     let i = list.length - 1;

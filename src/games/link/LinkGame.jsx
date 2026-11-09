@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Dimensions, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { COLORS, SPACING } from '../../constants/theme';
+import { useGameSize } from '../../hooks/use-game-size';
 import { levels } from './levels';
 import { canConnect, generateBoard, hasRemainingMoves } from './linkLogic';
 
-const { width } = Dimensions.get('window');
-
 const LinkGame = ({ levelId, onComplete }) => {
+  const { width } = useGameSize();
   const [board, setBoard] = useState([]);
   const [selected, setSelected] = useState(null);
   const [remaining, setRemaining] = useState(0);
@@ -147,10 +147,10 @@ const LinkGame = ({ levelId, onComplete }) => {
   const cols = board[0]?.length || 0;
   
   // 动态计算单元格大小，确保适配屏幕宽度
-  // 减去一些边距和间隙
+  // 每格额外占用 gap 的间距（卡片 margin 2 两边共 4），需一并扣除
   const padding = 20;
   const gap = 4;
-  const cellSize = cols > 0 ? Math.min((width - padding) / cols, 60) : 0;
+  const cellSize = cols > 0 ? Math.min((width - padding - gap * cols) / cols, 60) : 0;
 
   return (
     <View style={styles.container}>

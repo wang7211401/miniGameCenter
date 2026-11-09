@@ -3,7 +3,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
-  Dimensions,
   PanResponder,
   StyleSheet,
   Text,
@@ -11,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { COLORS, SPACING } from '../../constants/theme';
+import { useGameSize } from '../../hooks/use-game-size';
 import {
   generateNewTile,
   initBoard,
@@ -21,7 +21,6 @@ import {
   moveUp,
 } from './logic';
 
-const { width } = Dimensions.get('window');
 const HIGH_SCORE_KEY = '@highScore2048';
 
 // 颜色映射
@@ -55,6 +54,7 @@ const tileTextColors = {
 };
 
 const Game2048 = () => {
+  const { width } = useGameSize();
   const [board, setBoard] = useState(() => initBoard());
   const [score, setScore] = useState(0);
   const [gameOver, setGameOver] = useState(false);
@@ -65,7 +65,10 @@ const Game2048 = () => {
     const loadHighScore = async () => {
       try {
         const stored = await AsyncStorage.getItem(HIGH_SCORE_KEY);
-        if (stored) setHighScore(parseInt(stored, 10));
+        if (stored) {
+          // 避免异步读档结果覆盖进行中刚刷新的更高记录
+          setHighScore((prev) => Math.max(prev, parseInt(stored, 10) || 0));
+        }
       } catch (e) {}
     };
     loadHighScore();
@@ -112,13 +115,14 @@ const Game2048 = () => {
       setBoard(newBoard);
       setScore(newScore);
 
+      // 一旦超过记录立即写入，避免中途重开导致新纪录丢失
+      if (newScore > highScore) {
+        setHighScore(newScore);
+        saveHighScore(newScore);
+      }
+
       if (isGameOver(newBoard)) {
         setGameOver(true);
-        // 更新最高分
-        if (newScore > highScore) {
-          setHighScore(newScore);
-          saveHighScore(newScore);
-        }
         Alert.alert(
           '游戏结束',
           `得分：${newScore}\n最高分：${Math.max(highScore, newScore)}`,

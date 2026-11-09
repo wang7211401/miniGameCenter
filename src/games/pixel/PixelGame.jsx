@@ -3,7 +3,6 @@ import { useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
-  Dimensions,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { COLORS, SPACING } from '../../constants/theme';
+import { useGameSize } from '../../hooks/use-game-size';
 import useUserStore from '../../store/userSlice';
 import { getLevelConfig } from './levels';
 import {
@@ -23,11 +23,10 @@ import {
   useHint,
 } from './pixelLogic';
 
-const { width } = Dimensions.get('window');
-
 const fmt = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
 const PixelGame = ({ levelId, onComplete }) => {
+  const { width } = useGameSize();
   const level = getLevelConfig(levelId || 1);
   const navigation = useNavigation();
 
@@ -39,6 +38,9 @@ const PixelGame = ({ levelId, onComplete }) => {
   const [status, setStatus] = useState('playing'); // playing/paused/won/lost
   const [seconds, setSeconds] = useState(0);
   const [scale, setScale] = useState(1);
+  // 棋盘滚动区实际可用高度：放大后棋盘可能高于视口，
+  // 而 ScrollView 只开了横向滚动，纵向超出的行会无法触达。
+  const [viewportH, setViewportH] = useState(0);
   const statusRef = useRef(status);
   statusRef.current = status;
   const pstateRef = useRef(pstate);
@@ -48,7 +50,9 @@ const PixelGame = ({ levelId, onComplete }) => {
   const longTimerRef = useRef(null);
 
   const basePx = Math.floor(Math.min(width - 16, 480) / size);
-  const cellPx = Math.max(8, Math.floor(basePx * scale));
+  // 同时受视口高度约束，避免放大后纵向内容被裁掉且无法滚动查看。
+  const maxCellByHeight = viewportH > 0 ? Math.floor((viewportH - 16) / size) : Infinity;
+  const cellPx = Math.max(8, Math.min(Math.floor(basePx * scale), maxCellByHeight));
 
   // ---------- 计时 ----------
   useEffect(() => {
@@ -242,6 +246,7 @@ const PixelGame = ({ levelId, onComplete }) => {
         horizontal
         showsHorizontalScrollIndicator={false}
         showsVerticalScrollIndicator={false}
+        onLayout={e => setViewportH(e.nativeEvent.layout.height)}
       >
         <View style={styles.board}>{rows}</View>
       </ScrollView>

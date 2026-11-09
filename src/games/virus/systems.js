@@ -169,7 +169,11 @@ export const collectPowerups = (entities) => {
         player.y < p.y + p.h &&
         player.y + player.h > p.y) {
       if (p.powerupType === 'fire') {
-        player.fireLevel = Math.min(player.fireLevel + 1, MAX_FIRE_LEVEL);
+        // 只有真正提升了等级才记录增益数；满级时仅刷新持续时间。
+        if (player.fireLevel < MAX_FIRE_LEVEL) {
+          player.fireLevel += 1;
+          player.powerupBoost = (player.powerupBoost || 0) + 1;
+        }
         player.powerupTimer = POWERUP_DURATION;
       } else if (p.powerupType === 'bomb') {
         activateBomb(entities);
@@ -204,7 +208,11 @@ export const updatePowerupTimer = (entities) => {
   if (player.powerupTimer > 0) {
     player.powerupTimer--;
     if (player.powerupTimer === 0) {
-      player.fireLevel = Math.max(1, player.fireLevel - 1);
+      // 按实际累计的增益数回退，最低回到 1 级。
+      // 满级时拾取不会累积增益（powerupBoost 为 0），此前用 `|| 1` 会误降一级。
+      const boost = player.powerupBoost ?? 0;
+      player.fireLevel = Math.max(1, player.fireLevel - boost);
+      player.powerupBoost = 0;
     }
   }
   return entities;

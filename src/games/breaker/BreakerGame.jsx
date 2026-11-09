@@ -17,6 +17,8 @@ import {
   View,
 } from 'react-native';
 
+import { useClientReady } from '../../hooks/use-game-size';
+
 import {
   BALL_SIZE,
   BRICK_HEIGHT,
@@ -48,6 +50,7 @@ const GAME_HEIGHT = Math.max(
 );
 
 export default function BreakerGame({ levelId = 1, onComplete }) {
+  const clientReady = useClientReady();
   const [gameState, setGameState] =
     useState('ready');
 
@@ -612,6 +615,12 @@ export default function BreakerGame({ levelId = 1, onComplete }) {
           () => {},
       })
     ).current;
+
+  // SSR / 静态导出时窗口尺寸为 0，GAME_WIDTH / GAME_HEIGHT 不可用于布局；
+  // 客户端就绪后再渲染游戏本体。
+  if (!clientReady) {
+    return null;
+  }
 
   return (
     <View

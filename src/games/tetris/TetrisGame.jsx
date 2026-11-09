@@ -1,7 +1,8 @@
 // src/games/tetris/TetrisGame.jsx
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useGameSize } from '../../hooks/use-game-size';
 import useUserStore from '../../store/userSlice';
 import {
     clearRows,
@@ -15,7 +16,7 @@ import {
 } from './tetrisLogic';
 
 const TetrisGame = () => {
-  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const { width: screenWidth, height: screenHeight } = useGameSize();
   const insets = useSafeAreaInsets();
   const bottomSafe = insets.bottom || 0;
 

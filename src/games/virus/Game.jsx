@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, PanResponder, Text, TouchableOpacity, View } from 'react-native';
 import { Polygon, Rect, Svg, Image as SvgImage } from 'react-native-svg';
 import useUserStore from '../../store/userSlice';
+import { useClientReady } from '../../hooks/use-game-size';
 import { createPlayer } from './entities';
 import styles from './styles';
 import * as Systems from './systems';
@@ -104,6 +105,7 @@ const createTouch = event => {
 };
 
 const Game = ({ onGameOver }) => {
+  const clientReady = useClientReady();
   const [running, setRunning] = useState(true);
   const [entities, setEntities] = useState(createEntities);
   const entitiesRef = useRef(entities);
@@ -152,7 +154,10 @@ const Game = ({ onGameOver }) => {
           ]);
         }
       }
-      frameId = requestAnimationFrame(update);
+      // 结束后不再空转 60fps：running 变成 true 时该 effect 会重新启动循环。
+      if (running) {
+        frameId = requestAnimationFrame(update);
+      }
     };
     frameId = requestAnimationFrame(update);
     return () => cancelAnimationFrame(frameId);
@@ -184,6 +189,12 @@ const Game = ({ onGameOver }) => {
       },
     })
   ).current;
+
+  // constants.js 在模块顶层读取窗口尺寸，SSR / 静态导出时为 0，
+  // 客户端就绪后再渲染游戏本体，避免 0 / 负坐标布局。
+  if (!clientReady) {
+    return null;
+  }
 
   return (
     <View style={styles.container}>

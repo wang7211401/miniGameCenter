@@ -1,8 +1,8 @@
 // src/app/game/[gameId]/[levelId].jsx
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
+import { hasLevel } from '../../../data/levels';
 import BreakerGame from '../../../games/breaker/BreakerGame'; // 新增
-import { levels as breakerLevels } from '../../../games/breaker/levels';
 import CrosswordGame from '../../../games/crossword/CrosswordGame';
 import IdiomGame from '../../../games/idiom/IdiomGame';
 import KlotskiGame from '../../../games/klotski/KlotskiGame';
@@ -27,16 +27,22 @@ export default function GameScreen() {
   const router = useRouter();
   const setProgress = useUserStore(state => state.setProgress);
 
-  const handleComplete = (stars, action = 'list') => {
-    const currentLevel = parseInt(levelId, 10);
+  // action 默认 'next'：选关式游戏通关后自动进入下一关，
+  // 没有下一关（最后一关 / 该游戏关卡表里没有当前关）时回到选关页。
+  // 游戏层显式传 'list'（如 breaker / numpuzzle 的「返回选关」）仍回选关页。
+  const handleComplete = (stars, action = 'next') => {
+    const currentLevel = Number.parseInt(levelId, 10);
+    // 非法 levelId 不写入进度，避免污染存档
+    if (!Number.isInteger(currentLevel)) {
+      router.replace(`/game/${gameId}`);
+      return;
+    }
     setProgress(gameId, currentLevel, stars);
 
-    if (gameId === 'breaker' && action === 'next') {
-      const nextLevel = currentLevel + 1;
-      if (breakerLevels.some(level => level.id === nextLevel)) {
-        router.replace(`/game/${gameId}/${nextLevel}`);
-        return;
-      }
+    const nextLevel = currentLevel + 1;
+    if (action === 'next' && hasLevel(gameId, nextLevel)) {
+      router.replace(`/game/${gameId}/${nextLevel}`);
+      return;
     }
 
     router.replace(`/game/${gameId}`);
@@ -106,7 +112,7 @@ export default function GameScreen() {
       );
   }
 
-  return <GameComponent levelId={parseInt(levelId)} onComplete={handleComplete} />;
+  return <GameComponent levelId={Number.parseInt(levelId, 10) || 1} onComplete={handleComplete} />;
 }
 
 const styles = StyleSheet.create({

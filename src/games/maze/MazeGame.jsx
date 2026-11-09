@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Animated,
-  Dimensions,
   PanResponder,
   StyleSheet,
   Text,
@@ -12,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { COLORS, SPACING } from '../../constants/theme';
+import { useGameSize } from '../../hooks/use-game-size';
 import useUserStore from '../../store/userSlice';
 import { getLevelConfig } from './levels';
 import {
@@ -22,9 +22,8 @@ import {
   movePlayer,
 } from './mazeLogic';
 
-const { width } = Dimensions.get('window');
-
 const MazeGame = ({ levelId, onComplete }) => {
+  const { width } = useGameSize();
   const level = getLevelConfig(levelId || 1);
   const navigation = useNavigation();
 

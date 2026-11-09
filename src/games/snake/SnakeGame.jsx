@@ -3,7 +3,6 @@ import { useNavigation } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
-  Dimensions,
   PanResponder,
   StyleSheet,
   Text,
@@ -11,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { COLORS, SPACING } from '../../constants/theme';
+import { useGameSize } from '../../hooks/use-game-size';
 import { getLevelConfig } from './levels';
 import {
   computeStars,
@@ -19,10 +19,9 @@ import {
   step
 } from './snakeLogic';
 
-const { width } = Dimensions.get('window');
-
 // 状态机：start / playing / paused / success / failed
 const SnakeGame = ({ levelId, onComplete }) => {
+  const { width } = useGameSize();
   const level = getLevelConfig(levelId || 1);
   const size = level.size;
   const navigation = useNavigation();
@@ -70,6 +69,9 @@ const SnakeGame = ({ levelId, onComplete }) => {
   useEffect(() => {
     if (status !== 'playing') return undefined;
     const timer = setInterval(() => {
+      // 倒计时可能已在本 tick 之外把状态置为 failed/success，
+      // 这里再校验一次，避免死亡后仍推进一帧、覆盖失败原因或重复弹窗。
+      if (statusRef.current !== 'playing') return;
       const st = stateRef.current;
       if (!st) return;
       const { state: next, events } = step(st, level, Math.random);
@@ -82,6 +84,7 @@ const SnakeGame = ({ levelId, onComplete }) => {
       }
 
       if (!next.alive) {
+        statusRef.current = 'failed';
         setStatus('failed');
         setFailReason(
           events.dead === 'wall' ? '撞墙了' :
@@ -91,11 +94,13 @@ const SnakeGame = ({ levelId, onComplete }) => {
         return;
       }
       if (next.won) {
+        statusRef.current = 'success';
         setStatus('success');
         return;
       }
       // 步数限制
       if (level.stepLimit > 0 && next.steps >= level.stepLimit) {
+        statusRef.current = 'failed';
         setStatus('failed');
         setFailReason('步数用尽');
       }
@@ -107,9 +112,11 @@ const SnakeGame = ({ levelId, onComplete }) => {
   useEffect(() => {
     if (status !== 'playing' || level.timeLimit <= 0) return undefined;
     const timer = setInterval(() => {
+      if (statusRef.current !== 'playing') return;
       timeLeftRef.current -= 1;
       setTimeLeft(timeLeftRef.current);
       if (timeLeftRef.current <= 0) {
+        statusRef.current = 'failed';
         setStatus('failed');
         setFailReason('时间用尽');
       }

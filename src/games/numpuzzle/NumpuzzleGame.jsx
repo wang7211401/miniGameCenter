@@ -1,6 +1,7 @@
 // src/games/numpuzzle/NumpuzzleGame.jsx
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { useGameSize } from '../../hooks/use-game-size';
 import { levels } from './levels';
 import styles from './styles';
 
@@ -8,7 +9,7 @@ const NumpuzzleGame = ({ levelId, onComplete }) => {
   const level = levels.find(l => l.id === levelId) || levels[0];
   const gridSize = level.gridSize;
   const shuffleMoves = level.shuffleMoves || (gridSize * gridSize * 10);
-  const { width: screenWidth } = useWindowDimensions();
+  const { width: screenWidth } = useGameSize();
 
   const [board, setBoard] = useState([]);
   const [moves, setMoves] = useState(0);

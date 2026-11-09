@@ -46,20 +46,25 @@ const PuzzleGame = ({ levelId, onComplete }) => {
   const [selectedIndex, setSelectedIndex] = useState(null);
   const [moves, setMoves] = useState(0);
   const [isComplete, setIsComplete] = useState(false);
+  const completedRef = useRef(false);
 
   // 初始化或切换关卡
   useEffect(() => {
     const level = levels[currentLevel];
     const gridSize = level.gridSize;
-    const initialTiles = shuffleTiles(createCorrectTiles(gridSize));
+    // 极小概率会打乱成"已完成"状态，重新打乱，避免开局直接通关。
+    let initialTiles = shuffleTiles(createCorrectTiles(gridSize));
+    while (initialTiles.every((tile) => tile.id === tile.currentIndex)) {
+      initialTiles = shuffleTiles(createCorrectTiles(gridSize));
+    }
     setTiles(initialTiles);
     setMoves(0);
     setIsComplete(false);
     setSelectedIndex(null);
+    completedRef.current = false;
   }, [currentLevel]);
 
   // 检查完成
-  const completedRef = useRef(false);
   useEffect(() => {
     if (tiles.length === 0) return;
     const allCorrect = tiles.every((tile) => tile.id === tile.currentIndex);
@@ -72,11 +77,6 @@ const PuzzleGame = ({ levelId, onComplete }) => {
     }
   }, [tiles, moves, onComplete]);
 
-  // 初始化或切换关卡时重置完成标记
-  useEffect(() => {
-    completedRef.current = false;
-  }, [currentLevel]);
-
   // 点击拼图块
   const handleTilePress = (index) => {
     if (isComplete) return;
@@ -85,14 +85,16 @@ const PuzzleGame = ({ levelId, onComplete }) => {
     } else if (selectedIndex === index) {
       setSelectedIndex(null);
     } else {
-      const newTiles = [...tiles];
-      const tileA = newTiles[selectedIndex];
-      const tileB = newTiles[index];
-
-      // 交换 currentIndex
-      const temp = tileA.currentIndex;
-      tileA.currentIndex = tileB.currentIndex;
-      tileB.currentIndex = temp;
+      // 用新对象替换选中的两块，避免直接修改 React state 中的对象。
+      const newTiles = tiles.map((tile, idx) => {
+        if (idx === selectedIndex) {
+          return { ...tile, currentIndex: tiles[index].currentIndex };
+        }
+        if (idx === index) {
+          return { ...tile, currentIndex: tiles[selectedIndex].currentIndex };
+        }
+        return tile;
+      });
 
       // 按 currentIndex 排序，确保渲染位置正确
       const sortedTiles = [...newTiles].sort((a, b) => a.currentIndex - b.currentIndex);

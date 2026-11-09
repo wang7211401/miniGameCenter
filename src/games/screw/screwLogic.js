@@ -67,8 +67,22 @@ function getRandomColor(numColors) {
   return Math.floor(Math.random() * numColors) + 1;
 }
 
+// 每种颜色的槽容量：至少 MAX_SLOT，且不小于该关该颜色的螺丝总数。
+// 否则颜色数只有 3、螺丝数却远超 MAX_SLOT*3 的关卡必然无解（槽满后再也无法拧下同色螺丝）。
+export function getSlotCapacity(board) {
+  const capacity = {};
+  COLORS.forEach(color => { capacity[color] = 0; });
+  board.forEach(row => row.forEach(cell => {
+    if (cell !== 0 && COLORS.includes(cell)) capacity[cell] += 1;
+  }));
+  COLORS.forEach(color => {
+    capacity[color] = Math.max(MAX_SLOT, capacity[color]);
+  });
+  return capacity;
+}
+
 // 检查某个螺丝是否可拧（在边缘且颜色槽未满）
-export function isRemovable(board, r, c, slotCounts) {
+export function isRemovable(board, r, c, slotCounts, capacities) {
   const rows = board.length;
   const cols = board[0].length;
   if (board[r][c] === 0) return false;
@@ -82,13 +96,14 @@ export function isRemovable(board, r, c, slotCounts) {
   if (!isEdge) return false;
   // 检查对应颜色槽是否已满
   const color = board[r][c];
-  if (slotCounts[color] >= MAX_SLOT) return false;
+  const capacity = capacities?.[color] ?? MAX_SLOT;
+  if (slotCounts[color] >= capacity) return false;
   return true;
 }
 
 // 拧下螺丝（返回新数组/对象，避免直接修改 React state）
-export function removeScrew(board, r, c, slotCounts) {
-  if (!isRemovable(board, r, c, slotCounts)) return null;
+export function removeScrew(board, r, c, slotCounts, capacities) {
+  if (!isRemovable(board, r, c, slotCounts, capacities)) return null;
   const color = board[r][c];
   const newBoard = board.map(row => [...row]);
   newBoard[r][c] = 0;
@@ -107,13 +122,13 @@ export function isWin(board) {
 }
 
 // 检查是否失败（存在可拧的螺丝但槽已满，或者无任何可拧螺丝且未胜利）
-export function isGameOver(board, slotCounts) {
+export function isGameOver(board, slotCounts, capacities) {
   const rows = board.length;
   const cols = board[0].length;
   let anyRemovable = false;
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      if (board[r][c] !== 0 && isRemovable(board, r, c, slotCounts)) {
+      if (board[r][c] !== 0 && isRemovable(board, r, c, slotCounts, capacities)) {
         anyRemovable = true;
       }
     }
@@ -122,7 +137,8 @@ export function isGameOver(board, slotCounts) {
   // 检查是否有槽已满且对应颜色螺丝还在
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      if (board[r][c] !== 0 && slotCounts[board[r][c]] >= MAX_SLOT) {
+      const color = board[r][c];
+      if (color !== 0 && slotCounts[color] >= (capacities?.[color] ?? MAX_SLOT)) {
         // 这种情况下，该螺丝不可拧，但可能其他颜色可拧，所以不直接判定失败
         // 我们只判定：如果没有任何可拧螺丝，则失败
       }
