@@ -2,6 +2,7 @@
 // 选关式游戏的关卡表统一出口。
 // 关卡列表页（src/app/game/[gameId].jsx）与关卡页（src/app/game/[gameId]/[levelId].jsx）
 // 共用这一份映射，新增游戏只需在这里登记一次，避免两处维护产生漂移。
+import { levels as arrowLevels } from '../games/arrow/levels';
 import { levels as breakerLevels } from '../games/breaker/levels';
 import { levels as crosswordLevels } from '../games/crossword/levels';
 import { levels as idiomLevels } from '../games/idiom/levels';
@@ -22,6 +23,7 @@ import { levels as tetrisLevels } from '../games/tetris/levels';
 import { levels as waterLevels } from '../games/water/levels';
 
 export const gameLevels = {
+  arrow: arrowLevels,
   sudoku: sudokuLevels,
   sokoban: sokobanLevels,
   link: linkLevels,

@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import GameCard from '../components/GameCard';
 import { COLORS, SPACING } from '../constants/theme';
+import { levels as arrowLevels } from '../games/arrow/levels';
 import { levels as breakerLevels } from '../games/breaker/levels';
 import { levels as crosswordLevels } from '../games/crossword/levels';
 import { levels as idiomLevels } from '../games/idiom/levels';
@@ -46,6 +47,7 @@ const games = [
   { id: 'maze', title: '迷宫', icon: '🌀', totalLevels: mazeLevels.length },
   { id: 'crossword', title: '填字游戏', icon: '📝', totalLevels: crosswordLevels.length },
   { id: 'pixel', title: '像素填色', icon: '🎨', totalLevels: pixelLevels.length },
+  { id: 'arrow', title: '箭了又箭', icon: '🏹', totalLevels: arrowLevels.length },
 ];
 
 export default function HomeScreen() {

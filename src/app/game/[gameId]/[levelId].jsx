@@ -2,6 +2,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { hasLevel } from '../../../data/levels';
+import ArrowGame from '../../../games/arrow/ArrowGame';
 import BreakerGame from '../../../games/breaker/BreakerGame'; // 新增
 import CrosswordGame from '../../../games/crossword/CrosswordGame';
 import IdiomGame from '../../../games/idiom/IdiomGame';
@@ -103,6 +104,9 @@ export default function GameScreen() {
       break;
     case 'pixel':
       GameComponent = PixelGame;
+      break;
+    case 'arrow':
+      GameComponent = ArrowGame;
       break;
     default:
       return (
