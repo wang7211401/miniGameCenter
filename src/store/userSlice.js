@@ -8,6 +8,11 @@ const useUserStore = create(
     (set, get) => ({
       // 存储结构：{ gameId: { currentLevel: number, stars: { levelId: number } } }
       progress: {},
+      coins: 4440,
+      addCoins: (amount) => {
+        if (!Number.isFinite(amount)) return;
+        set((state) => ({ coins: Math.max(0, Math.floor((state.coins ?? 4440) + amount)) }));
+      },
       scoreHistory: [],
       virusHistory: [],
       survivalHistory: [],

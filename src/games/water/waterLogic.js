@@ -195,7 +195,16 @@ function reverseShuffle(tubes, lockedSet, capacity, rng, steps) {
  * - 开局即有完成管 / 求解器超预算 => 重排（最多 200 次）
  */
 export function generateLevel(level, seed) {
-  const { colorCount, capacity, emptyCount, lockedTubes = 0, slack = 0, swaps = 0 } = level;
+  const {
+    colorCount,
+    capacity,
+    emptyCount,
+    lockedTubes = 0,
+    slack = 0,
+    swaps = 0,
+    cupCount = 0,
+    adCount = 0,
+  } = level;
   for (let attempt = 0; attempt < 200; attempt++) {
     // 每次尝试用独立种子，避免单一 PRNG 流连续撞上不可解分布
     const rng = mulberry32((seed + attempt * 7919) >>> 0);
@@ -235,6 +244,30 @@ export function generateLevel(level, seed) {
       reverseShuffle(tubes, lockedSet, capacity, rng, colorCount * capacity * 2);
     }
 
+    // 咖啡杯：带倒计时步数的锁定管（解锁后变成空瓶 / 露出原锁定完成管）
+    const cupSet = new Set();
+    const adSet = new Set();
+    const cupMoves = {};
+    const nextCupMoves = () => (rng() < 0.25 ? 9 : 2 + Math.floor(rng() * 5));
+    lockedSet.forEach(idx => {
+      cupMoves[idx] = nextCupMoves();
+      cupSet.add(idx);
+    });
+    for (let i = 0; i < cupCount; i++) {
+      tubes.push([]);
+      const idx = tubes.length - 1;
+      lockedSet.add(idx);
+      cupSet.add(idx);
+      cupMoves[idx] = nextCupMoves();
+    }
+    // 视频空瓶：看视频解锁的空管
+    for (let i = 0; i < adCount; i++) {
+      tubes.push([]);
+      const idx = tubes.length - 1;
+      lockedSet.add(idx);
+      adSet.add(idx);
+    }
+
     // 开局不应有"已完成的杂乱外管"以外的完成管（锁定管除外）
     let badStart = false;
     tubes.forEach((t, idx) => {
@@ -247,18 +280,17 @@ export function generateLevel(level, seed) {
     const optimal = solution.length;
     const stepLimit = slack > 0 ? optimal + slack : 0;
 
-    // 隐藏层：随机挑 2 根未锁定且非空的管
+    // 隐藏层：高关卡把底部隐藏层铺到所有未锁定且够长的管上（与截图一致）
     const hiddenTubes = new Set();
     if (level.hiddenLayers > 0) {
       const candidates = tubes
         .map((t, i) => ({ t, i }))
         .filter(({ t, i }) => !lockedSet.has(i) && t.length >= level.hiddenLayers + 1);
       shuffle(candidates, rng);
-      const hiddenCount = Math.min(2, candidates.length);
-      for (let i = 0; i < hiddenCount; i++) hiddenTubes.add(candidates[i].i);
+      for (const { i } of candidates) hiddenTubes.add(i);
     }
 
-    return { tubes, lockedSet, hiddenTubes, solution, optimal, stepLimit };
+    return { tubes, lockedSet, cupSet, adSet, cupMoves, hiddenTubes, solution, optimal, stepLimit };
   }
   throw new Error(`倒水第 ${level.id} 关生成失败`);
 }
@@ -277,9 +309,48 @@ export function hint(tubes, capacity, lockedSet) {
   return sol && sol.length ? sol[0] : null;
 }
 
-// 颜色调色板（12 色）
+// 颜色调色板（12 色，参考游戏截图配色）
 export const PALETTE = [
-  '#E53935', '#1E88E5', '#43A047', '#FDD835',
-  '#8E24AA', '#FB8C00', '#00ACC1', '#D81B60',
-  '#7CB342', '#6D4C41', '#546E7A', '#F4511E',
+  '#F13B2E', // 红
+  '#1F4FE0', // 蓝
+  '#4FD13A', // 绿
+  '#EFE03C', // 黄
+  '#4A0D9B', // 紫
+  '#F58220', // 橙
+  '#2FA8C9', // 青
+  '#B7C6E6', // 浅蓝灰
+  '#E84A8A', // 粉
+  '#9B6B43', // 棕
+  '#9BD32E', // 青柠
+  '#3A4C8C', // 藏青
 ];
+
+/**
+ * 洗牌道具：把未锁定、未完成、非空管的液体按各自管长重新随机分配，
+ * 用求解器验证重排后仍可解；最多尝试 12 次，失败返回 null。
+ */
+export function shuffleTubes(tubes, capacity, lockedSet) {
+  const movable = [];
+  for (let i = 0; i < tubes.length; i++) {
+    if (lockedSet.has(i)) continue;
+    const t = tubes[i];
+    if (!t.length || tubeComplete(t, capacity)) continue;
+    movable.push({ i, len: t.length, layers: [...t] });
+  }
+  if (movable.length < 2) return null;
+  const pool = [];
+  movable.forEach(m => pool.push(...m.layers));
+  const before = stateKey(tubes, capacity);
+  for (let attempt = 0; attempt < 12; attempt++) {
+    shuffle(pool, Math.random);
+    const next = tubes.map(t => [...t]);
+    let p = 0;
+    for (const m of movable) {
+      next[m.i] = pool.slice(p, p + m.len);
+      p += m.len;
+    }
+    if (stateKey(next, capacity) === before) continue;
+    if (solve(next, capacity, lockedSet, 20000)) return next;
+  }
+  return null;
+}
